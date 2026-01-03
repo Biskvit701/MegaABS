@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoBusSNG</title>
+<style>
+* { box-sizing: border-box; margin:0; padding:0; }
+body { background: linear-gradient(180deg,#eef2ff,#e5e7eb); font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif; }
+.terminal { width:100%; max-width:420px; height:100vh; max-height:760px; background:#fff; margin:auto; border-radius:24px; padding:20px; box-shadow:0 20px 40px rgba(0,0,0,.15); position:relative; }
+.header { display:flex; justify-content:space-between; align-items:flex-start; }
+.header-left { display:flex; flex-direction:column; align-items:flex-start; }
+.logo img { max-height:120px; }
+.bus-number { font-size:28px; font-weight:700; color:#1e40af; margin-top:4px; }
+#time { font-size:12px; margin-top:4px; }
+.center { text-align:center; margin-top:30px; cursor:pointer; }
+.qr img { width:200px; height:200px; border-radius:18px; margin:22px auto; display:block; }
+.arrow { font-size:72px; color:#1e40af; animation:arrow 1.4s infinite ease-in-out; }
+.badge { display:inline-block; background:#eef2ff; color:#1e40af; padding:10px 18px; border-radius:14px; font-size:17px; margin-top:12px; }
+
+/* Квадрат оплаты */
+.payment-block {
+  width:160px;
+  height:160px;
+  margin:30px auto;
+  border-radius:20px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#fff;
+  transform: scale(0);
+  animation: scaleIn 0.5s forwards;
+}
+.payment-block.success { background-color: #16a34a; border:4px solid rgba(22,163,74,0.8); }
+.payment-block.error { background-color: #dc2626; border:4px solid rgba(220,38,38,0.8); }
+
+.symbol { font-size:72px; font-weight:bold; }
+.payment-text { text-align:center; font-size:18px; margin-top:12px; color:#1e40af; font-weight:600; }
+.balance-text { text-align:center; font-size:18px; margin-top:6px; color:#1e40af; font-weight:600; }
+
+@keyframes scaleIn { 0% { transform: scale(0); opacity:0 } 50% { transform: scale(1.2); opacity:1 } 100% { transform: scale(1); } }
+@keyframes arrow { 0% { transform: translateY(0); opacity:.4 } 50% { transform: translateY(28px); opacity:1 } 100% { transform: translateY(0); opacity:.4 } }
+
+/* Версия справа вертикально */
+.version-vertical {
+  position:absolute;
+  right:0;
+  top:0;
+  height:100%;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size:16px;
+  color:#111111;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  pointer-events:none;
+}
+</style>
+</head>
+<body>
+
+<div class="terminal" id="app"></div>
+<div class="version-vertical">Версия: alpha.3.3.0</div>
+
+<audio id="sound-success" src="success.mp3" preload="auto"></audio>
+<audio id="sound-error" src="error.mp3" preload="auto"></audio>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+<script>
+// ===== Переменные =====
+const routes = ["№18","№27","№9","№66","№66А","№11","№11А","№153","№003","№3","№14","№1","№24","№52"];
+const app = document.getElementById("app");
+let busNumber = routes[Math.floor(Math.random()*routes.length)];
+let paid = false;
+
+// ===== Звуки =====
+function playSound(type){
+  const audio = type==='success'?document.getElementById('sound-success'):document.getElementById('sound-error');
+  if(audio) audio.play();
+}
+
+// ===== Главный экран =====
+function render(){
+  const busRandom = Math.random().toString(36).substring(2,5).toUpperCase() + Math.floor(Math.random()*900);
+  const uniqueID = Math.random().toString(36).substring(2,10);
+  const qrURL = `pay.html?bus=${encodeURIComponent(busNumber)}&id=${uniqueID}&price=${Math.floor(Math.random()*26)+5}`;
+
+  QRCode.toDataURL(qrURL,{width:200}, function(err,url){
+    if(err) console.error(err);
+    app.innerHTML=`
+      <div class="header">
+        <div class="header-left">
+          <div class="logo"><img src="logo.png" alt="Logo"></div>
+          <div class="bus-number">${busNumber}</div>
+          <div id="time">${new Date().toLocaleTimeString()}<br>${new Date().toLocaleDateString()}</div>
+        </div>
+      </div>
+      <div class="center" id="payArea">
+        <div class="blue" style="font-size:42px;font-weight:700">${busRandom}</div>
+        <div class="qr"><a href="${qrURL}" target="_blank"><img src="${url}" alt="QR"></a></div>
+        <div class="badge">Приложите проездной / Отсканируйте QR-код</div>
+        <div class="arrow">↓</div>
+      </div>
+    `;
+
+    const area = document.getElementById('payArea');
+    area.onclick = (e)=>{
+      if(e.target.tagName==='IMG') return;
+      if(paid) return;
+      paid = true;
+
+      const chance = Math.random();
+      if(chance<0.1){ // Ошибка
+        playSound('error');
+        app.innerHTML=`
+          <div class="payment-block error"><div class="symbol">✖</div></div>
+          <div class="payment-text">Оплата не прошла</div>
+        `;
+      } else { // Успех
+        const balance = Math.floor(Math.random()*(895-10+1))+10;
+        playSound('success');
+        app.innerHTML=`
+          <div class="payment-block success"><div class="symbol">✔</div></div>
+          <div class="payment-text">Оплата прошла</div>
+          <div class="balance-text">Баланс: ${balance}₽</div>
+        `;
+      }
+
+      setTimeout(()=>{ render(); },5000);
+    };
+  });
+}
+
+// ===== Время =====
+setInterval(()=>{
+  const t=document.getElementById("time");
+  if(t){ const d=new Date(); t.innerHTML=`${d.toLocaleTimeString()}<br>${d.toLocaleDateString()}`; }
+},1000);
+
+render();
+</script>
+</body>
+</html>

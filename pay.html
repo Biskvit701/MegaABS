@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Оплата проезда</title>
+
+<style>
+*{
+  box-sizing:border-box;
+  margin:0;
+  padding:0;
+  font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+}
+
+body{
+  background:#f1f5f9;
+  height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+.pay-terminal{
+  width:100%;
+  max-width:420px;
+  background:#ffffff;
+  border-radius:24px;
+  padding:24px;
+  box-shadow:0 20px 40px rgba(0,0,0,.15);
+  text-align:center;
+  position:relative;
+}
+
+h1{
+  font-size:22px;
+  margin-bottom:8px;
+  color:#1e293b;
+}
+
+.amount{
+  font-size:32px;
+  font-weight:700;
+  color:#1e40af;
+  margin:16px 0;
+}
+
+.btn{
+  width:100%;
+  border:none;
+  background:#1e40af;
+  color:#fff;
+  padding:16px;
+  border-radius:999px;
+  font-size:18px;
+  font-weight:600;
+  cursor:pointer;
+}
+
+.btn:active{
+  transform:scale(.97);
+}
+
+.status{
+  position:fixed;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:rgba(0,0,0,.4);
+  z-index:10;
+}
+
+.card{
+  background:#fff;
+  width:280px;
+  padding:24px;
+  border-radius:20px;
+  text-align:center;
+  animation:scaleIn .4s ease;
+}
+
+.success{
+  font-size:80px;
+  color:#16a34a;
+}
+
+.error{
+  font-size:80px;
+  color:#dc2626;
+}
+
+.text{
+  margin-top:12px;
+  font-size:18px;
+  font-weight:600;
+}
+
+.balance{
+  margin-top:8px;
+  color:#475569;
+}
+
+@keyframes scaleIn{
+  from{transform:scale(0)}
+  to{transform:scale(1)}
+}
+
+.watermark{
+  position:absolute;
+  bottom:12px;
+  width:100%;
+  text-align:center;
+  font-size:12px;
+  color:#94a3b8;
+}
+</style>
+</head>
+
+<body>
+
+<div class="pay-terminal">
+  <h1>Оплата проезда</h1>
+  <div class="amount">15 ₽</div>
+
+  <button class="btn" onclick="pay()">Оплатить</button>
+
+  <div class="watermark">by: JustKondrachew</div>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const qr = params.get("qr") || "UNKNOWN";
+
+let paid = sessionStorage.getItem("paid_"+qr);
+
+const successSound = new Audio("sounds/success.mp3");
+const errorSound = new Audio("sounds/error.mp3");
+
+function vibrate(p){
+  if(navigator.vibrate) navigator.vibrate(p);
+}
+
+function pay(){
+
+  if(paid){
+    showError("Проезд уже оплачен");
+    return;
+  }
+
+  const error = Math.random() < 0.35;
+
+  if(error){
+    showError("Ошибка оплаты");
+    return;
+  }
+
+  paid = true;
+  sessionStorage.setItem("paid_"+qr,"1");
+  showSuccess();
+}
+
+function showSuccess(){
+  successSound.play().catch(()=>{});
+  vibrate([100,50,100]);
+
+  const balance = Math.floor(Math.random()*900)+100;
+
+  showStatus(`
+    <div class="success">✔</div>
+    <div class="text">Оплата прошла</div>
+    <div class="balance">Баланс: ${balance} ₽</div>
+  `);
+}
+
+function showError(text){
+  errorSound.play().catch(()=>{});
+  vibrate([200]);
+
+  showStatus(`
+    <div class="error">✖</div>
+    <div class="text">${text}</div>
+  `);
+}
+
+function showStatus(html){
+  const s = document.createElement("div");
+  s.className = "status";
+  s.innerHTML = `<div class="card">${html}</div>`;
+  document.body.appendChild(s);
+
+  setTimeout(()=>{
+    s.remove();
+  },1800);
+}
+</script>
+
+</body>
+</html>
